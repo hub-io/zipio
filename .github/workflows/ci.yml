@@ -13,8 +13,6 @@ jobs:
         working-directory: windows
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: windows/go.mod
@@ -27,16 +25,14 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Archive tests
         run: macos/tests/run.sh
       - name: Build universal app
         run: macos/build.sh 0.0.0-ci build
       - name: Verify
         run: |
-          lipo -archs "build/ZIP s heslom.app/Contents/MacOS/SecureZip"
-          codesign --verify --strict "build/ZIP s heslom.app"
+          lipo -archs "build/ZIPio.app/Contents/MacOS/SecureZip"
+          codesign --verify --strict "build/ZIPio.app"
 
   portable-core:
     runs-on: ubuntu-latest
@@ -45,8 +41,6 @@ jobs:
         working-directory: windows
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: windows/go.mod
