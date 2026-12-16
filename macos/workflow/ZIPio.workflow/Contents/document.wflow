@@ -60,7 +60,7 @@
 				<dict>
 					<key>COMMAND_STRING</key>
 					<string>if [ "$#" -gt 0 ]; then
-  /usr/bin/open -n "$HOME/Applications/ZIPio.app" --args --zip "$@"
+  /usr/bin/open -n "/Applications/ZIPio.app" --args --zip "$@"
 fi</string>
 					<key>CheckedForUserDefaultShell</key>
 					<true/>

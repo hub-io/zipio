@@ -3,14 +3,25 @@ set -euo pipefail
 
 APP="/Applications/ZIPio.app"
 ACTION="$APP/Contents/Resources/ZIPio.workflow"
-SERVICE_DIR="/Users/Shared/ZIPio Services"
 
-# Install Finder service in each existing user's Library/Services.
-for HOME_DIR in /Users/*; do
-  [ -d "$HOME_DIR/Library" ] || continue
-  [ -d "$HOME_DIR" ] || continue
-  mkdir -p "$HOME_DIR/Library/Services"
-  ditto "$ACTION" "$HOME_DIR/Library/Services/ZIPio.workflow"
-  chown -R "$(stat -f '%u:%g' "$HOME_DIR")" "$HOME_DIR/Library/Services/ZIPio.workflow"
-done
+# Installer runs as root. Refresh service only for the logged-in user; skip
+# gracefully when no normal user is logged in (for example during automation).
+CURRENT_USER="$(/usr/bin/stat -f '%Su' /dev/console 2>/dev/null || true)"
+case "$CURRENT_USER" in
+  ""|root|loginwindow) exit 0 ;;
+esac
+
+CURRENT_HOME="$(/usr/bin/dscl . -read "/Users/$CURRENT_USER" NFSHomeDirectory 2>/dev/null | /usr/bin/awk '{print $2}')"
+if [ -z "$CURRENT_HOME" ] || [ ! -d "$CURRENT_HOME" ] || [ ! -d "$ACTION" ]; then
+  exit 0
+fi
+
+SERVICES="$CURRENT_HOME/Library/Services"
+TARGET="$SERVICES/ZIPio.workflow"
+/bin/mkdir -p "$SERVICES"
+/bin/rm -rf "$TARGET"
+/usr/bin/ditto "$ACTION" "$TARGET"
+/usr/sbin/chown -R "$CURRENT_USER":staff "$TARGET"
+
+/System/Library/CoreServices/pbs -update >/dev/null 2>&1 || true
 exit 0

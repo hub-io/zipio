@@ -16,4 +16,4 @@ fi
 /usr/bin/ditto "$action" "$service"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$target" || true
 /System/Library/CoreServices/pbs -update || true
-echo "Hotovo. Vo Finderi vyberte položky a kliknite pravým tlačidlom → Rýchle akcie alebo Služby → ZIPio. Okno môžete zavrieť."
+echo "Hotovo. Vo Finderi vyberte položky a kliknite pravým tlačidlom → Rýchle akcie alebo Služby → ZIP s heslom. Okno môžete zavrieť."

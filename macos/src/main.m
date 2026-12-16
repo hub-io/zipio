@@ -217,36 +217,30 @@ static NSString *CreateZip(NSArray<NSString *> *items, NSString *password, NSStr
 static NSString *const kAppFolderName = @"ZIPio.app";
 static NSString *const kWorkflowName = @"ZIPio.workflow";
 
-// Copies the app and its Finder Quick Action into the user's account
-// (<home>/Applications and <home>/Library/Services). Existing copies are replaced.
-static BOOL InstallInto(NSString *home, NSString *appPath, NSString *workflowPath, NSString **error) {
+// Copies Finder Quick Action into the user's Library/Services. Existing copy is replaced.
+static BOOL InstallWorkflow(NSString *home, NSString *workflowPath, NSString **error) {
     NSFileManager *fm = NSFileManager.defaultManager;
-    NSString *appsDir = [home stringByAppendingPathComponent:@"Applications"];
     NSString *servicesDir = [home stringByAppendingPathComponent:@"Library/Services"];
-    NSArray *jobs = @[ @[ appPath, [appsDir stringByAppendingPathComponent:kAppFolderName], appsDir ],
-                       @[ workflowPath, [servicesDir stringByAppendingPathComponent:kWorkflowName], servicesDir ] ];
-    for (NSArray *job in jobs) {
-        NSError *err = nil;
-        if (![fm fileExistsAtPath:job[0]]) {
-            *error = [@"Chýba súčasť inštalácie: " stringByAppendingString:[job[0] lastPathComponent]];
-            return NO;
-        }
-        if (![fm createDirectoryAtPath:job[2] withIntermediateDirectories:YES attributes:nil error:&err]) {
-            *error = err.localizedDescription;
-            return NO;
-        }
-        // Copy next to the target first, then swap, so a failure never leaves a half-installed item.
-        NSString *staging = [job[1] stringByAppendingString:@".new"];
-        [fm removeItemAtPath:staging error:nil];
-        if (![fm copyItemAtPath:job[0] toPath:staging error:&err]) {
-            *error = err.localizedDescription;
-            return NO;
-        }
-        [fm removeItemAtPath:job[1] error:nil];
-        if (![fm moveItemAtPath:staging toPath:job[1] error:&err]) {
-            *error = err.localizedDescription;
-            return NO;
-        }
+    NSString *target = [servicesDir stringByAppendingPathComponent:kWorkflowName];
+    NSError *err = nil;
+    if (![fm fileExistsAtPath:workflowPath]) {
+        *error = [@"Chýba súčasť inštalácie: " stringByAppendingString:kWorkflowName];
+        return NO;
+    }
+    if (![fm createDirectoryAtPath:servicesDir withIntermediateDirectories:YES attributes:nil error:&err]) {
+        *error = err.localizedDescription;
+        return NO;
+    }
+    NSString *staging = [target stringByAppendingString:@".new"];
+    [fm removeItemAtPath:staging error:nil];
+    if (![fm copyItemAtPath:workflowPath toPath:staging error:&err]) {
+        *error = err.localizedDescription;
+        return NO;
+    }
+    [fm removeItemAtPath:target error:nil];
+    if (![fm moveItemAtPath:staging toPath:target error:&err]) {
+        *error = err.localizedDescription;
+        return NO;
     }
     return YES;
 }
@@ -264,7 +258,7 @@ static BOOL RunTool(NSString *path, NSArray *args) {
 
 static BOOL IsInstalledCopy(void) {
     NSString *mine = NSBundle.mainBundle.bundlePath.stringByResolvingSymlinksInPath;
-    NSString *target = [[NSHomeDirectory() stringByAppendingPathComponent:@"Applications"] stringByAppendingPathComponent:kAppFolderName];
+    NSString *target = [@"/Applications" stringByAppendingPathComponent:kAppFolderName];
     return [mine isEqualToString:target.stringByResolvingSymlinksInPath];
 }
 
@@ -307,9 +301,9 @@ static NSArray<NSString *> *ZipArgs(void) {
 - (void)offerInstall {
     [NSApp activateIgnoringOtherApps:YES];
     NSAlert *alert = [NSAlert new];
-    alert.messageText = @"Nainštalovať ZIPio?";
-    alert.informativeText = @"Aplikácia sa nainštaluje len pre váš účet, bez hesla správcu. Vo Finderi pribudne akcia ZIPio v ponuke pravého tlačidla.";
-    [alert addButtonWithTitle:@"Nainštalovať"];
+    alert.messageText = @"Pridať akciu ZIP s heslom do Findera?";
+    alert.informativeText = @"Aplikácia je už nainštalovaná v priečinku Applications. Pridám iba Finder akciu pre váš účet.";
+    [alert addButtonWithTitle:@"Pridať akciu"];
     [alert addButtonWithTitle:@"Zrušiť"];
     if ([alert runModal] != NSAlertFirstButtonReturn) {
         [NSApp terminate:nil];
@@ -317,15 +311,14 @@ static NSArray<NSString *> *ZipArgs(void) {
     }
     NSString *error = nil;
     NSString *workflow = [NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:kWorkflowName];
-    BOOL ok = InstallInto(NSHomeDirectory(), NSBundle.mainBundle.bundlePath, workflow, &error);
+    BOOL ok = InstallWorkflow(NSHomeDirectory(), workflow, &error);
     NSAlert *result = [NSAlert new];
     if (ok) {
-        NSString *installed = [[NSHomeDirectory() stringByAppendingPathComponent:@"Applications"] stringByAppendingPathComponent:kAppFolderName];
         NSString *lsregister = @"/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
-        RunTool(lsregister, @[ @"-f", installed ]);
+        RunTool(lsregister, @[ @"-f", NSBundle.mainBundle.bundlePath ]);
         RunTool(@"/System/Library/CoreServices/pbs", @[ @"-update" ]);
         result.messageText = @"Hotovo.";
-        result.informativeText = @"Vo Finderi vyberte položky, kliknite pravým tlačidlom a zvoľte Rýchle akcie alebo Služby → ZIPio.\nAk sa akcia hneď nezobrazí, odhláste sa a znova prihláste.";
+        result.informativeText = @"Vo Finderi vyberte položky, kliknite pravým tlačidlom a zvoľte Rýchle akcie alebo Služby → ZIP s heslom.\nAk sa akcia hneď nezobrazí, odhláste sa a znova prihláste.";
     } else {
         result.alertStyle = NSAlertStyleWarning;
         result.messageText = @"Inštalácia zlyhala";

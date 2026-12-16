@@ -12,8 +12,18 @@ VERSION="${1:-0.0.0}"
 OUT="${2:-build}"
 OUT="${OUT:A}"          # absolute path, resolved before we change directory
 cd "${0:A:h}"
-BUILD_NUMBER="${BUILD_NUMBER:-1}"
 APP="$OUT/ZIPio.app"
+
+# Keep component versions increasing for local PKG reinstall tests.
+PREVIOUS_BUILD=0
+if [ -f "$APP/Contents/Info.plist" ]; then
+  PREVIOUS_BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Contents/Info.plist" 2>/dev/null || echo 0)
+fi
+CURRENT_BUILD=${BUILD_NUMBER:-1}
+if [ "$CURRENT_BUILD" -le "$PREVIOUS_BUILD" ]; then
+  CURRENT_BUILD=$((PREVIOUS_BUILD + 1))
+fi
+BUILD_NUMBER="$CURRENT_BUILD"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
