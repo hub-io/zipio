@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: windows/go.mod
+      - run: go vet ./...
+      - run: go test ./...
+      - name: Build GUI executable
+        run: go build -trimpath -ldflags "-s -w -H=windowsgui" -o Instalovat.exe .
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Archive tests
+        run: macos/tests/run.sh
+      - name: Build universal app
+        run: macos/build.sh 0.0.0-ci build
+      - name: Verify
+        run: |
+          lipo -archs "build/ZIP s heslom.app/Contents/MacOS/SecureZip"
+          codesign --verify --strict "build/ZIP s heslom.app"
+
+  portable-core:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: windows/go.mod
+      - run: sudo apt-get update && sudo apt-get install -y unzip p7zip-full
+      - run: go vet ./... && go test ./...
+      - name: Cross-compile Windows build
+        run: GOOS=windows GOARCH=amd64 go vet ./... && GOOS=windows GOARCH=amd64 go build -o /dev/null .

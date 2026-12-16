@@ -1,0 +1,99 @@
+name: Release
+
+# Push a tag such as v1.2.3 (or v1.2.3-rc1 for a pre-release) and this workflow
+# builds the macOS and Windows packages and publishes a GitHub Release.
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+*"
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: windows/go.mod
+      - name: Version
+        run: |
+          echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          echo "NUMERIC_VERSION=$(echo "${GITHUB_REF_NAME#v}" | sed 's/-.*//')" >> "$GITHUB_ENV"
+      - name: Tests
+        working-directory: windows
+        run: |
+          sudo apt-get update && sudo apt-get install -y unzip p7zip-full
+          go vet ./... && go test ./...
+      - name: Build Instalovat.exe
+        working-directory: windows
+        run: |
+          go install github.com/tc-hib/go-winres@v0.3.3
+          "$(go env GOPATH)/bin/go-winres" make --product-version "$NUMERIC_VERSION" --file-version "$NUMERIC_VERSION"
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath \
+            -ldflags "-s -w -H=windowsgui -X main.version=$VERSION" -o Instalovat.exe .
+      - name: Package
+        run: |
+          pkg="ZIPio-Windows-11"
+          mkdir -p "dist/$pkg"
+          cp windows/Instalovat.exe windows/NAVOD.md "dist/$pkg/"
+          (cd dist && zip -r "$pkg-v$VERSION.zip" "$pkg" && rm -rf "$pkg")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*.zip
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - name: Version
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      - name: Tests
+        run: macos/tests/run.sh
+      - name: Build
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          mkdir -p dist
+          macos/build-pkg.sh "$VERSION" dist
+          cp macos/NAVOD.sk.md "dist/NAVOD-Mac-sk.md"
+          cp macos/README.md "dist/README-Mac-en.md"
+          lipo -archs "dist/ZIPio.app/Contents/MacOS/SecureZip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum *.zip *.pkg > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          flags=""
+          case "$GITHUB_REF_NAME" in *-*) flags="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" $flags \
+            --title "ZIPio $GITHUB_REF_NAME" \
+            --generate-notes \
+            dist/*.zip dist/SHA256SUMS.txt

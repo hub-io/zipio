@@ -1,0 +1,16 @@
+#!/bin/bash
+set -euo pipefail
+
+APP="/Applications/ZIPio.app"
+ACTION="$APP/Contents/Resources/ZIPio.workflow"
+SERVICE_DIR="/Users/Shared/ZIPio Services"
+
+# Install Finder service in each existing user's Library/Services.
+for HOME_DIR in /Users/*; do
+  [ -d "$HOME_DIR/Library" ] || continue
+  [ -d "$HOME_DIR" ] || continue
+  mkdir -p "$HOME_DIR/Library/Services"
+  ditto "$ACTION" "$HOME_DIR/Library/Services/ZIPio.workflow"
+  chown -R "$(stat -f '%u:%g' "$HOME_DIR")" "$HOME_DIR/Library/Services/ZIPio.workflow"
+done
+exit 0

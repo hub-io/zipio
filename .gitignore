@@ -1,0 +1,43 @@
+# OS / IDE
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100/
+.Trashes/
+.idea/
+.vscode/
+*.swp
+*~
+
+# Editor and local environment
+.env
+.env.*
+!.env.example
+
+# Go build artifacts
+*.exe
+*.test
+*.out
+windows/zipsheslom
+windows/zipsheslom.exe
+
+# macOS app/package build products
+*.app/
+*.pkg
+*.dmg
+*.xcarchive/
+macos/build/
+
+# Archives and checksums generated locally
+*.zip
+SHA256SUMS.txt
+
+# Build output
+build/
+dist/
+*.syso
+
+# Binaries of the original (pre-reverse-engineering) release, kept locally only
+/ZIP-s-heslom-Mac/
+/ZIP-s-heslom-Windows-11/
