@@ -89,7 +89,10 @@ jobs:
         run: |
           flags=""
           case "$GITHUB_REF_NAME" in *-*) flags="--prerelease" ;; esac
+          shopt -s nullglob
+          assets=(dist/*.zip dist/*.pkg)
+          test "${#assets[@]}" -gt 0
           gh release create "$GITHUB_REF_NAME" $flags \
             --title "ZIPio $GITHUB_REF_NAME" \
             --generate-notes \
-            dist/*.zip dist/SHA256SUMS.txt
+            "${assets[@]}" dist/SHA256SUMS.txt
